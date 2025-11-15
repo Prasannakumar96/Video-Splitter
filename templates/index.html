@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Splitter for FAT32</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 600px;
+            width: 100%;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            text-align: center;
+            font-size: 28px;
+        }
+        
+        .form-group {
+            margin-bottom: 25px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 600;
+        }
+        
+        input[type="text"],
+        input[type="number"],
+        input[type="file"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        
+        input[type="text"]:focus,
+        input[type="number"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+        
+        .file-input-wrapper input[type=file] {
+            position: absolute;
+            left: -9999px;
+        }
+        
+        .file-input-label {
+            display: block;
+            padding: 12px;
+            background: #f5f5f5;
+            border: 2px dashed #667eea;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .file-input-label:hover {
+            background: #e8e8ff;
+        }
+        
+        .file-name {
+            margin-top: 10px;
+            color: #667eea;
+            font-size: 14px;
+            text-align: center;
+        }
+        
+        button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+        }
+        
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .progress-container {
+            display: none;
+            margin-top: 30px;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #e0e0e0;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-bottom: 15px;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+        }
+        
+        .progress-info {
+            text-align: center;
+            color: #555;
+        }
+        
+        .status-message {
+            margin-top: 10px;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .status-success {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .info-box {
+            background: #e8f4f8;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 25px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .info-box p {
+            color: #555;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎬 Video Splitter for FAT32</h1>
+        
+        <div class="info-box">
+            <p><strong>Note:</strong> This tool splits large videos into parts suitable for FAT32 drives (max 4GB per file). No quality loss - uses lossless copy mode.</p>
+        </div>
+        
+        <form id="uploadForm" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="movie_title">Movie Title:</label>
+                <input type="text" id="movie_title" name="movie_title" placeholder="Enter movie title" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="target_size">Target Size per Part (GB):</label>
+                <input type="number" id="target_size" name="target_size" value="3.5" min="1" max="4" step="0.1" required>
+            </div>
+            
+            <div class="form-group">
+                <label>Select Video File (max 100GB):</label>
+                <div class="file-input-wrapper">
+                    <input type="file" id="video" name="video" accept="video/*" required>
+                    <label for="video" class="file-input-label">
+                        📁 Click to select video file
+                    </label>
+                </div>
+                <div class="file-name" id="fileName"></div>
+            </div>
+            
+            <button type="submit" id="submitBtn">Split Video</button>
+        </form>
+        
+        <div class="progress-container" id="progressContainer">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill">0%</div>
+            </div>
+            <div class="progress-info">
+                <p id="progressText">Uploading...</p>
+            </div>
+            <div class="status-message" id="statusMessage" style="display: none;"></div>
+        </div>
+    </div>
+    
+    <script>
+        const fileInput = document.getElementById('video');
+        const fileName = document.getElementById('fileName');
+        const uploadForm = document.getElementById('uploadForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const statusMessage = document.getElementById('statusMessage');
+        
+        // Show selected file name
+        fileInput.addEventListener('change', function() {
+            if (this.files && this.files[0]) {
+                const file = this.files[0];
+                const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+                fileName.textContent = `Selected: ${file.name} (${sizeMB} MB)`;
+            }
+        });
+        
+        // Handle form submission
+        uploadForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            
+            // Disable submit button
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Uploading...';
+            
+            // Show progress container
+            progressContainer.style.display = 'block';
+            statusMessage.style.display = 'none';
+            
+            try {
+                // Upload file with progress tracking
+                const xhr = new XMLHttpRequest();
+                
+                xhr.upload.addEventListener('progress', function(e) {
+                    if (e.lengthComputable) {
+                        const percentComplete = (e.loaded / e.total) * 50; // 50% for upload
+                        progressFill.style.width = percentComplete + '%';
+                        progressFill.textContent = Math.round(percentComplete) + '%';
+                        progressText.textContent = 'Uploading video...';
+                    }
+                });
+                
+                xhr.addEventListener('load', function() {
+                    if (xhr.status === 200) {
+                        const response = JSON.parse(xhr.responseText);
+                        if (response.success) {
+                            // Start polling for progress
+                            pollProgress(response.job_id);
+                        } else {
+                            showError(response.error || 'Upload failed');
+                        }
+                    } else {
+                        showError('Upload failed with status: ' + xhr.status);
+                    }
+                });
+                
+                xhr.addEventListener('error', function() {
+                    showError('Network error during upload');
+                });
+                
+                xhr.open('POST', '/upload');
+                xhr.send(formData);
+                
+            } catch (error) {
+                showError('Error: ' + error.message);
+            }
+        });
+        
+        function pollProgress(jobId) {
+            const interval = setInterval(async () => {
+                try {
+                    const response = await fetch(`/progress/${jobId}`);
+                    const data = await response.json();
+                    
+                    if (data.error) {
+                        clearInterval(interval);
+                        showError(data.error);
+                        return;
+                    }
+                    
+                    // Update progress (50-100% for processing)
+                    const progress = 50 + (data.progress * 0.5);
+                    progressFill.style.width = progress + '%';
+                    progressFill.textContent = Math.round(progress) + '%';
+                    progressText.textContent = data.message;
+                    
+                    if (data.status === 'completed') {
+                        clearInterval(interval);
+                        showSuccess(data.message + `<br>Files saved in: ${data.output_folder}`);
+                    } else if (data.status === 'error') {
+                        clearInterval(interval);
+                        showError(data.message);
+                    }
+                    
+                } catch (error) {
+                    clearInterval(interval);
+                    showError('Error checking progress: ' + error.message);
+                }
+            }, 1000); // Poll every second
+        }
+        
+        function showSuccess(message) {
+            statusMessage.className = 'status-message status-success';
+            statusMessage.innerHTML = message;
+            statusMessage.style.display = 'block';
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Split Another Video';
+            uploadForm.reset();
+            fileName.textContent = '';
+        }
+        
+        function showError(message) {
+            statusMessage.className = 'status-message status-error';
+            statusMessage.textContent = message;
+            statusMessage.style.display = 'block';
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Try Again';
+        }
+    </script>
+</body>
+</html>
